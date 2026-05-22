@@ -77,6 +77,8 @@ fn main() {
 The `analyze_ast` function returns a `ScriptAnalysisResult`:
 
 ```rust
+use std::collections::{HashMap, HashSet};
+
 pub struct ScriptAnalysisResult {
     /// All unique, fully-qualified variable paths accessed in the script.
     pub accessed_variables: HashSet<String>,
