@@ -1,3 +1,5 @@
+#![doc = include_str!("../README.md")]
+
 //! Static analysis utilities for Rhai scripts.
 //!
 //! Traverses a compiled [`rhai::AST`] to extract variable access paths,
