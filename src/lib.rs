@@ -29,6 +29,48 @@ pub struct ScriptAnalysisResult {
     pub string_comparisons: HashMap<String, HashSet<String>>,
 }
 
+/// Extension trait that adds static analysis capabilities directly to
+/// [`rhai::AST`].
+///
+/// Import this trait to call the analysis methods on any compiled Rhai AST:
+///
+/// ```rust
+/// use rhai::Engine;
+/// use rhai_analyzer::RhaiAnalyzerExt;
+///
+/// let engine = Engine::new();
+/// let ast = engine.compile(r#"if user.balance > 100 { send_alert(user.email); }"#).unwrap();
+///
+/// let vars = ast.accessed_variables();
+/// assert!(vars.contains("user.balance"));
+/// assert!(vars.contains("user.email"));
+/// ```
+pub trait RhaiAnalyzerExt {
+    /// Returns the full [`ScriptAnalysisResult`] for the script.
+    fn analyze(&self) -> ScriptAnalysisResult;
+
+    /// Returns all unique, fully-qualified variable paths accessed by the
+    /// script (e.g. `"tx.value"`, `"log.name"`).
+    fn accessed_variables(&self) -> HashSet<String> {
+        self.analyze().accessed_variables
+    }
+
+    /// Returns the set of string literals that `variable_path` is compared
+    /// against (via `==` or `!=`) anywhere in the script.
+    fn string_comparisons_for(&self, variable_path: &str) -> HashSet<String> {
+        self.analyze()
+            .string_comparisons
+            .remove(variable_path)
+            .unwrap_or_default()
+    }
+}
+
+impl RhaiAnalyzerExt for AST {
+    fn analyze(&self) -> ScriptAnalysisResult {
+        analyze_ast(self)
+    }
+}
+
 /// Traverses a compiled [`AST`] and returns a [`ScriptAnalysisResult`].
 ///
 /// This is the primary entry point for the analyzer.
@@ -231,10 +273,48 @@ mod tests {
 
     use super::*;
 
+    fn compile(script: &str) -> Result<rhai::AST, ParseError> {
+        Engine::new().compile(script)
+    }
+
     fn analyze_script(script: &str) -> Result<ScriptAnalysisResult, ParseError> {
-        let engine = Engine::new();
-        let ast = engine.compile(script)?;
-        Ok(analyze_ast(&ast))
+        Ok(analyze_ast(&compile(script)?))
+    }
+
+    // -----------------------------------------------------------------------
+    // RhaiAnalyzerExt trait
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn test_trait_accessed_variables() {
+        let ast = compile("if user.balance > 100 { send_alert(user.email); }").unwrap();
+        let vars = ast.accessed_variables();
+        assert!(vars.contains("user.balance"));
+        assert!(vars.contains("user.email"));
+    }
+
+    #[test]
+    fn test_trait_string_comparisons_for() {
+        let ast = compile(r#"log.name == "Transfer" || log.name == "Approval""#).unwrap();
+        let vals = ast.string_comparisons_for("log.name");
+        assert_eq!(
+            vals,
+            HashSet::from(["Transfer".to_string(), "Approval".to_string()])
+        );
+    }
+
+    #[test]
+    fn test_trait_string_comparisons_for_missing() {
+        let ast = compile("tx.value > 100").unwrap();
+        assert!(ast.string_comparisons_for("tx.value").is_empty());
+    }
+
+    #[test]
+    fn test_trait_analyze_returns_full_result() {
+        let ast = compile(r#"let x = 1; log.name == "Transfer""#).unwrap();
+        let result = ast.analyze();
+        assert!(result.local_variables.contains("x"));
+        assert!(result.string_comparisons.contains_key("log.name"));
     }
 
     #[test]
