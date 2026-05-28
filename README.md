@@ -35,51 +35,65 @@ Add the following to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-rhai-analyzer = "0.1.0"
-rhai = "1.22.2"
+rhai-analyzer = "0.1.1"
+rhai = { version = "1.25.0", features = ["internals"] }
 ```
 
 ## Usage
 
-### 1. Analyzing a Script
+### 1. Extension trait (recommended)
+
+Import `RhaiAnalyzerExt` to call analysis methods directly on any compiled
+`rhai::AST`:
+
+```rust
+use rhai::Engine;
+use rhai_analyzer::RhaiAnalyzerExt;
+
+let engine = Engine::new();
+let ast = engine.compile(r#"
+    if request.amount > 100 && user.role == "admin" {
+        let status = "approved";
+    }
+"#).unwrap();
+
+// Which external variables does this script touch?
+let vars = ast.accessed_variables();
+assert!(vars.contains("request.amount"));
+assert!(vars.contains("user.role"));
+
+// What values is a specific variable compared against?
+let roles = ast.string_comparisons_for("user.role");
+assert!(roles.contains("admin"));
+```
+
+### 2. Full analysis pass
+
+When you need all fields at once — accessed variables, local variables, and
+string comparisons — call `analyze_ast` directly to avoid multiple traversals:
 
 ```rust
 use rhai::Engine;
 use rhai_analyzer::analyze_ast;
 
-fn main() {
-    let engine = Engine::new();
-    let script = r#"
-        if request.amount > 100 && user.role == "admin" {
-            let status = "approved";
-            print(status);
-        }
-    "#;
+let engine = Engine::new();
+let ast = engine.compile(r#"
+    if request.amount > 100 && user.role == "admin" {
+        let status = "approved";
+        print(status);
+    }
+"#).unwrap();
 
-    let ast = engine.compile(script).unwrap();
-    let result = analyze_ast(&ast);
+let result = analyze_ast(&ast);
 
-    // Variables accessed in the script
-    assert!(result.accessed_variables.contains("request.amount"));
-    assert!(result.accessed_variables.contains("user.role"));
-
-    // Local variables defined in the script
-    assert!(result.local_variables.contains("status"));
-
-    // String comparisons tracked
-    let comparisons = result.string_comparisons.get("user.role").unwrap();
-    assert!(comparisons.contains("admin"));
-}
+assert!(result.accessed_variables.contains("request.amount"));
+assert!(result.local_variables.contains("status"));
+assert!(result.string_comparisons["user.role"].contains("admin"));
 ```
 
-### 2. Result Data Structure
+### 3. Result data structure
 
-The `analyze_ast` function returns a `ScriptAnalysisResult`:
-
-```rust
-use std::collections::{HashMap, HashSet};
-
-pub struct ScriptAnalysisResult {
+```rust,ignore
     /// All unique, fully-qualified variable paths accessed in the script.
     pub accessed_variables: HashSet<String>,
 

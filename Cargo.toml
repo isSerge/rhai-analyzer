@@ -10,4 +10,4 @@ keywords = ["rhai", "static-analysis", "ast", "variable-paths", "string-comparis
 categories = ["development-tools", "parsing"]
 
 [dependencies]
-rhai = { git = "https://github.com/rhaiscript/rhai", features = ["internals"] }
+rhai = { version = "1.25.0", features = ["internals"] }
