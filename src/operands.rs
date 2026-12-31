@@ -139,10 +139,12 @@ fn visit_dot(bin: &BinaryExpr, analysis: &mut OperandAnalysis) {
     let Expr::MethodCall(call, _) = &bin.rhs else {
         return;
     };
-    if call.namespace.is_empty() && call.name == "contains" && call.args.len() == 1 {
-        if let Some(fact) = membership_fact(&bin.lhs, &call.args[0]) {
-            analysis.memberships.push(fact);
-        }
+    if call.namespace.is_empty()
+        && call.name == "contains"
+        && call.args.len() == 1
+        && let Some(fact) = membership_fact(&bin.lhs, &call.args[0])
+    {
+        analysis.memberships.push(fact);
     }
 }
 
