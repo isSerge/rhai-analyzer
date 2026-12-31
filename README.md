@@ -35,7 +35,7 @@ Add the following to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-rhai-analyzer = "0.1.1"
+rhai-analyzer = "0.1.2"
 rhai = { version = "1.25.0", features = ["internals"] }
 ```
 
@@ -107,6 +107,33 @@ pub struct ScriptAnalysisResult {
     /// Maps a variable path to the set of string literals it is compared against.
     pub string_comparisons: HashMap<String, HashSet<String>>,
 }
+```
+
+### 4. Operand extraction
+
+[`analyze_operands`](fn.analyze_operands.html) extracts syntactic operand
+facts without any type inference or domain knowledge: path-vs-literal
+comparisons (either operand order, normalized with the path side), membership
+tests against literal arrays (`x in [...]`, `collection.contains(x)`, including
+optimizer-folded constant arrays), and unary calls with literal arguments
+(`address("0x...")`). Aliases, indexes, dynamic expressions, and
+namespace-qualified accesses are conservatively skipped.
+
+```rust
+use rhai::Engine;
+use rhai_analyzer::analyze_operands;
+
+let engine = Engine::new();
+let ast = engine.compile(r#"
+    tx.value > 100 && tx.to != address("0xdead")
+        && tx.from in ["0x1", "0x2"]
+"#).unwrap();
+
+let result = analyze_operands(&ast);
+
+assert_eq!(result.comparisons[0].path, "tx.value");
+assert_eq!(result.calls[0].name, "address");
+assert_eq!(result.memberships[0].literals.len(), 2);
 ```
 
 ## License
