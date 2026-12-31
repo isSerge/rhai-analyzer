@@ -5,10 +5,20 @@
 //! Traverses a compiled [`rhai::AST`] to extract variable access paths,
 //! local variable definitions, and string literal comparisons. The output is
 //! entirely domain-agnostic — callers decide what to do with the results.
+//! [`analyze_operands`] additionally extracts syntactic operand facts:
+//! path-vs-literal comparisons, literal-array memberships, and unary literal
+//! calls.
 
 use std::collections::{HashMap, HashSet};
 
 use rhai::{AST, ASTNode, Expr, Stmt};
+
+mod operands;
+
+pub use operands::{
+    LiteralCall, LiteralComparison, LiteralMembership, LiteralValue, OperandAnalysis, OperandSide,
+    analyze_operands,
+};
 
 /// The result of a static analysis pass over a Rhai [`AST`].
 #[derive(Debug, Default)]
